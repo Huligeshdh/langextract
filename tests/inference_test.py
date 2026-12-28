@@ -612,6 +612,17 @@ class TestOllamaLanguageModel(absltest.TestCase):
           "Timeout from constructor should flow through infer()",
       )
 
+  def test_default_constraint_is_not_shared_across_instances(self):
+    first = ollama.OllamaLanguageModel(model_id="test-model")
+    second = ollama.OllamaLanguageModel(model_id="test-model")
+    explicit_none = ollama.OllamaLanguageModel(
+        model_id="test-model", constraint=None
+    )
+
+    self.assertIsNot(first._constraint, second._constraint)
+    self.assertIsInstance(explicit_none._constraint, types.Constraint)
+    self.assertIsNot(first._constraint, explicit_none._constraint)
+
 
 class TestGeminiLanguageModel(absltest.TestCase):
 
@@ -1100,6 +1111,14 @@ class TestOpenAILanguageModel(absltest.TestCase):
     with self.assertRaises(ValueError) as context:
       model.parse_output("invalid: yaml: bad")
     self.assertIn("Failed to parse output as YAML", str(context.exception))
+
+  def test_openai_parse_output_yaml_rejects_aliases(self):
+    model = openai.OpenAILanguageModel(
+        api_key="test-key", format_type=data.FormatType.YAML
+    )
+
+    with self.assertRaisesRegex(ValueError, "YAML aliases are not allowed"):
+      model.parse_output("a: &a {k: v}\nb: {<<: [*a, *a]}")
 
   def test_openai_no_api_key_raises_error(self):
     with self.assertRaises(exceptions.InferenceConfigError) as context:
